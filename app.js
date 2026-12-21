@@ -9,7 +9,8 @@ function send(b){queue.push(b);try{put('q',queue)}catch(e){queue.pop();alert('Br
 const inp=(i,l,x='type="number" step="any"')=>`<label>${l}<input id="${i}" ${x}></label>`;
 const sel=(i,l,o,c)=>`<label>${l}<select id="${i}">${o.map(x=>`<option ${x==c?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
 const btn=(t,f)=>`<button onclick="${f}">${t}</button>`;
-const photo=(i,l)=>inp(i,'📷 '+l,'type="file" accept="image/*" capture="environment"');
+const photo=(i,l)=>`<label class="f">📷 ${l}<input id="${i}" type="file" accept="image/*" capture="environment" onchange="podglad(this)"><img alt="" hidden></label>`;
+function podglad(i){const f=i.files[0],g=i.nextElementSibling;if(f){g.src=URL.createObjectURL(f);g.hidden=false}}
 async function img(i){const f=$(i)?.files[0];if(!f)return'';const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}
 function login(){$('v').innerHTML=inp('kod','Twój kod','type="password"')+btn('Wejdź','connect()')}
 async function connect(){cfg={kod:$('kod').value.trim()};status('Łączę…');try{const l=await api({a:'listy'});if(!l.rola)throw Error('Serwer ma starą wersję Code.gs. Wdróż nową wersję.');lists=l;cfg.rola=l.rola;put('cfg',cfg);put('lists',l);status();home()}catch(e){cfg=null;status(e.message)}}
