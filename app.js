@@ -46,20 +46,32 @@ const table=(h,rows)=>'<div class="t"><table><thead><tr>'+h.map((x,i)=>`<th oncl
 const val=td=>td.querySelector('input')?.value??td.textContent;
 function sortuj(th,i){const t=th.closest('table').tBodies[0];th.dir=th.dir=='a'?'d':'a';[...t.rows].sort((a,b)=>val(a.cells[i]).localeCompare(val(b.cells[i]),'pl',{numeric:true})*(th.dir=='a'?1:-1)).forEach(r=>t.append(r))}
 function szukaj(q){q=q.toLowerCase();document.querySelectorAll('tbody tr').forEach(r=>r.hidden=![...r.cells].some(c=>val(c).toLowerCase().includes(q)))}
-function stat(nazwy,pasuje){return nazwy.map(n=>{const w=D.wyniki.filter(x=>pasuje(x,n)),ok=w.filter(x=>x.pokrycie>=90&&x.pokrycie<=110&&x.norma>0),s=(a,f)=>a.reduce((t,x)=>t+f(x),0),km=s(w,x=>x.km),i=ok.length?s(ok,x=>x.zuzycie)/s(ok,x=>x.norma):0;
-return[esc(n),w.length,km,km?(s(w,x=>x.zuzycie)/km*100).toFixed(1):'–',i?`<span class="${i<=1.05?'g':i<=1.1?'y':'r'}">${i.toFixed(2)}</span>`:'brak danych']})}
+const med=a=>{a=[...a].sort((x,y)=>x-y);return a[Math.floor(a.length/2)]};
+function ocen(){const ok=w=>w.pokrycie>=90&&w.pokrycie<=110&&w.norma>0,base={};
+[...new Set(D.wyniki.map(w=>String(w.auto)))].forEach(a=>{const r=D.wyniki.filter(w=>String(w.auto)==a&&ok(w)).map(w=>w.zuzycie/w.norma);if(r.length>=2)base[a]=med(r)});
+D.wyniki.forEach(w=>{w.ocena=null;const b=base[String(w.auto)];if(ok(w)&&b){w.rel=w.zuzycie/w.norma/b;w.ocena=Math.round(Math.max(0,Math.min(100,100-Math.max(0,w.rel-1)*400-Math.max(0,w.v110-10)*.5)))}})}
+const kol=o=>o==null?'–':`<span class="${o>=85?'g':o>=70?'y':'r'}">${o}</span>`;
+const avg=(a,f)=>a.length?a.reduce((t,x)=>t+f(x),0)/a.length:null,f1=x=>x==null?'–':x.toFixed(1);
+function stat(nazwy,pasuje){const r=nazwy.map(n=>{const w=D.wyniki.filter(x=>pasuje(x,n)),o=w.filter(x=>x.ocena!=null),km=w.reduce((t,x)=>t+x.km,0);
+return{n,z:w.length,km,l:km?w.reduce((t,x)=>t+x.zuzycie,0)/km*100:null,o:avg(o,x=>x.ocena),wi:avg(w.filter(x=>x.norma>0),x=>x.wiatr),v:avg(w.filter(x=>x.norma>0),x=>x.v110)}}).sort((a,b)=>(b.o??-1)-(a.o??-1));
+return r.map((x,i)=>[x.o==null?'–':i+1,esc(x.n),x.z,x.km,f1(x.l),kol(x.o==null?null:Math.round(x.o)),f1(x.wi),f1(x.v)])}
 const pole=(k,v)=>`<input data-k="${k}" value="${esc(v)}">`;
 const usun='<button class="x" onclick="this.closest(\'tr\').remove()">Usuń</button>';
 const wierszK=k=>[pole('imie',k.imie),pole('kod',k.kod),usun],wierszA=a=>[...AUTA.map(([k])=>pole(k,a[k])),usun];
 function show(t){tab=t;let h='';const nagl=['Zmiany','km','l/100','Zużycie/norma'];
-if(t=='Wyniki')h='<h3>Kierowcy</h3>'+table(['Kierowca',...nagl],stat(D.raportK,(x,n)=>x.k.includes(n)))+'<h3>Samochody</h3>'+table(['Auto',...nagl],stat(D.auta.map(a=>String(a.rejestracja)),(x,n)=>String(x.auto)==n));
+ocen();const hh=['Poz.','','Zmiany','km','l/100','Ocena','Wiatr czołowy m/s','Szybka jazda %'];
+if(t=='Wyniki')h='<p>Ocena 0-100 porównuje zmianę z typową jazdą tego auta (min. 2 poprawne zmiany). Zielony od 85, żółty od 70.</p>'+'<h3>Kierowcy</h3>'+table(hh.map((x,i)=>i==1?'Kierowca':x),stat(D.raportK,(x,n)=>x.k.includes(n)))+'<h3>Samochody</h3>'+table(hh.map((x,i)=>i==1?'Auto':x),stat(D.auta.map(a=>String(a.rejestracja)),(x,n)=>String(x.auto)==n))+'<h3>Zmiany</h3>'+table(['Data','Auto','Załoga','km','Zużycie l','Norma l','Wiatr m/s','Podjazdy m','Szybka %','GPS %','Ocena',''],D.wyniki.slice().reverse().map(w=>[esc(new Date(w.data*1000).toLocaleString('pl')),esc(w.auto),esc(w.para),w.km,w.zuzycie.toFixed(1),w.norma.toFixed(1),f1(w.wiatr),Math.round(w.podjazd),w.v110.toFixed(0),w.pokrycie.toFixed(0)+(w.blad?' błąd':''),kol(w.ocena),`<button class="x" onclick="usunZ('${w.zmiana}')">Usuń</button>`]));
+if(0)h='<h3>Kierowcy</h3>'+table(['Kierowca',...nagl],stat(D.raportK,(x,n)=>x.k.includes(n)))+'<h3>Samochody</h3>'+table(['Auto',...nagl],stat(D.auta.map(a=>String(a.rejestracja)),(x,n)=>String(x.auto)==n));
 if(t=='Kierowcy')h=table(['Imię i nazwisko','Kod logowania','',],D.kierowcy.map(wierszK));
 if(t=='Samochody')h=table([...AUTA.map(x=>x[1]),''],D.auta.map(wierszA));
 if(t=='Kierowcy'||t=='Samochody')h=btn('+ Dodaj','dodaj()')+h+btn('Zapisz zmiany','zapisz()');
 if(t=='Zmiany'){const link=u=>/^https:/.test(u)?`<a href="${esc(u)}" target="_blank">zdjęcie</a>`:'';
-h=table(['Czas','Typ','Auto','Załoga','Waga','Litry','Licznik','Zdjęcia'],D.zdarzenia.slice(-500).reverse().map(e=>[esc(new Date(e.czas).toLocaleString('pl')),esc(e.typ),esc(e.auto),esc(e.k1+' + '+e.k2),esc(e.waga),esc(e.litry),esc(e.licznik),link(e.foto1)+' '+link(e.foto2)]))+'<h3>Ostatnie pozycje</h3>'+table(['Kierowca','Czas','Mapa'],D.pozycje.map(p=>[esc(p.kierowca),new Date(p.t*1000).toLocaleString('pl'),`<a target="_blank" href="https://maps.google.com/?q=${+p.lat},${+p.lon}">pokaż</a>`]))}
+h='<p>Popraw wartość i kliknij Zapisz przy wierszu albo usuń wpis.</p>'+table(['Czas','Typ','Auto','Kierowca 1','Kierowca 2','Waga','Litry','Kwota','Licznik','l/100','Zdjęcia',''],D.zdarzenia.slice(-500).reverse().map(e=>[esc(new Date(e.czas).toLocaleString('pl')),esc(e.typ),...['auto','k1','k2','waga','litry','kwota','licznik','l100'].map(k=>pole(k,e[k])),link(e.foto1)+' '+link(e.foto2),`<button onclick="zapEv(this,'${esc(e.id)}')">Zapisz</button><button class="x" onclick="usunEv('${esc(e.id)}')">Usuń</button>`]))+'<h3>Ostatnie pozycje</h3>'+table(['Kierowca','Czas','Mapa'],D.pozycje.map(p=>[esc(p.kierowca),new Date(p.t*1000).toLocaleString('pl'),`<a target="_blank" href="https://maps.google.com/?q=${+p.lat},${+p.lon}">pokaż</a>`]))}
 if(t=='Ustawienia')h=[['kodM','Kod managera'],['vref','Prędkość w normie (km/h)'],['vmax','Próg szybkiej jazdy (km/h)']].map(([k,l])=>`<label>${l}<input id="${k}" value="${esc(D.ust[k])}"></label>`).join('')+btn('Zapisz zmiany','zapisz()');
 $('v').innerHTML='<nav>'+TABS.map(x=>`<button class="${x==t?'on':''}" onclick="show('${x}')">${x}</button>`).join('')+'<button onclick="panel()">Odśwież</button><button onclick="wyloguj()">Wyloguj</button></nav>'+(t!='Ustawienia'?'<input placeholder="Szukaj…" oninput="szukaj(this.value)">':'')+h}
+async function akcja(b,t){if(t&&!confirm(t))return;try{await api(b);await panel();status('Zapisano.')}catch(e){status(e.message);alert(e.message)}}
+const zapEv=(b,id)=>akcja({a:'edytuj',id,p:Object.fromEntries([...b.closest('tr').querySelectorAll('input')].map(i=>[i.dataset.k,i.value.trim()]))});
+const usunEv=id=>akcja({a:'usun',id},'Usunąć ten wpis?'),usunZ=z=>akcja({a:'usunzmiane',zmiana:z},'Usunąć całą zmianę (start, tankowania, koniec)?');
 function dodaj(){const r=document.querySelector('tbody').insertRow(0);(tab=='Kierowcy'?wierszK({kod:nowyKod()}):wierszA({})).forEach(c=>r.insertCell().innerHTML=c)}
 async function zapisz(){const czytaj=()=>[...document.querySelectorAll('tbody tr')].map(r=>Object.fromEntries([...r.querySelectorAll('input')].map(i=>[i.dataset.k,i.value.trim()])));
 const b={a:'zapisz'};if(tab=='Kierowcy')b.kierowcy=czytaj().filter(k=>k.imie);if(tab=='Samochody')b.auta=czytaj().filter(a=>a.rejestracja);
