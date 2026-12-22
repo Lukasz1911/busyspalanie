@@ -38,9 +38,9 @@ if(t=='start'){shift=s;put('mem',{auto:s.auto,k1:s.k1,k2:s.k2});}
 if(t=='koniec')shift=null;
 put('shift',shift);home()}
 let D,tab='Wyniki';
-const TABS=['Wyniki','Kierowcy','Samochody','Zmiany','Ustawienia'];
+const TABS=['Wyniki','Trasy','Kierowcy','Samochody','Zmiany','Ustawienia'];
 const AUTA=[['rejestracja','Rejestracja'],['marka','Marka i model'],['zabudowa','Zabudowa'],['bak','Bak l'],['masa','Masa kg'],['ladownosc','Ładowność kg']];
-async function panel(){status('Pobieram…');try{const[d,r]=await Promise.all([api({a:'dane'}),api({a:'raport'})]);D={...r,...d,raportK:r.kierowcy};D.kierowcy.forEach(k=>k.kod||=nowyKod());status(D.wer==8?'':'UWAGA: serwer Google ma starą wersję Code.gs. Wdróż Nową wersję, inaczej usuwanie i poprawianie nie zadziała.');show(tab)}catch(e){status(e.message);$('v').innerHTML=btn('Spróbuj ponownie','panel()')+btn('Wyloguj','wyloguj()')}}
+async function panel(){status('Pobieram…');try{const[d,r]=await Promise.all([api({a:'dane'}),api({a:'raport'})]);D={...r,...d,raportK:r.kierowcy};D.kierowcy.forEach(k=>k.kod||=nowyKod());status(D.wer==9?'':'UWAGA: serwer Google ma starą wersję Code.gs. Wdróż Nową wersję, inaczej usuwanie i poprawianie nie zadziała.');show(tab)}catch(e){status(e.message);$('v').innerHTML=btn('Spróbuj ponownie','panel()')+btn('Wyloguj','wyloguj()')}}
 const nowyKod=()=>String(100000+Math.floor(Math.random()*900000));
 const table=(h,rows)=>'<div class="t"><table><thead><tr>'+h.map((x,i)=>`<th onclick="sortuj(this,${i})">${x}`).join('')+'</thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${c}`).join('')).join('')+'</tbody></table></div>';
 const val=td=>td.querySelector('input')?.value??td.textContent;
@@ -58,10 +58,17 @@ return r.map((x,i)=>[x.o==null?'–':i+1,esc(x.n),x.z,x.km,f1(x.l),kol(x.o==null
 const pole=(k,v)=>`<input data-k="${k}" value="${esc(v)}">`;
 const usun='<button class="x" onclick="this.closest(\'tr\').remove()">Usuń</button>';
 const wierszK=k=>[pole('imie',k.imie),pole('kod',k.kod),usun],wierszA=a=>[...AUTA.map(([k])=>pole(k,a[k])),usun];
+const cell=(a,b)=>Math.round(a*10)/10+','+Math.round(b*10)/10;
+function trasy(){ocen();const g={};D.wyniki.filter(w=>w.ocena!=null&&w.lat0).forEach(w=>(g[cell(w.lat0,w.lon0)+'>'+cell(w.lat1,w.lon1)]??=[]).push(w));
+const L=Object.values(g).filter(a=>new Set(a.flatMap(w=>w.k)).size>1);let rows=[];
+L.forEach((a,n)=>{const m=avg(a,w=>w.rel),l100=a.reduce((t,w)=>t+w.zuzycie,0)/a.reduce((t,w)=>t+w.km,0)*100,w0=a[0],lnk=`<a target="_blank" href="https://www.google.com/maps/dir/${w0.lat0},${w0.lon0}/${w0.lat1},${w0.lon1}">Trasa ${n+1}</a>`;
+[...new Set(a.flatMap(w=>w.k))].map(d=>{const s=a.filter(w=>w.k.includes(d)),r=avg(s,w=>w.rel),dp=(r/m-1)*100;return{d,s,dp,dl:dp/100*l100}}).sort((x,y)=>x.dp-y.dp).forEach((x,i)=>rows.push([lnk,i+1,esc(x.d),x.s.length,f1(avg(x.s,w=>w.zuzycie/w.km*100)),Math.round(avg(x.s,w=>w.ladunek)),f1(avg(x.s,w=>w.wiatr)),f1(avg(x.s,w=>w.temp)),Math.round(avg(x.s,w=>w.opad))+'%',f1(avg(x.s,w=>w.v110)),`<span class="${x.dp<=0?'g':x.dp<=5?'y':'r'}">${x.dp>0?'+':''}${x.dp.toFixed(1)}%</span>`,(x.dl>0?'+':'')+x.dl.toFixed(2)]))});
+return '<p>Te same trasy (start i koniec w promieniu ok. 10 km) przejechane przez co najmniej dwóch kierowców. Wynik uwzględnia ładunek, wiatr, górki, temperaturę, opady i historię spalania danego busa. Zielony: oszczędniej niż średnia na tej trasie.</p>'+(rows.length?table(['Trasa','Poz.','Kierowca','Zmiany','l/100 km','Ładunek kg','Wiatr czoł. m/s','Temp. °C','Opady','Szybka jazda %','Różnica od średniej','l/100 km mniej/więcej'],rows):'<p>Brak danych: potrzebne są co najmniej dwie poprawne zmiany tego samego busa na tej samej trasie przez różnych kierowców.</p>')}
 function show(t){tab=t;let h='';const nagl=['Zmiany','km','l/100','Zużycie/norma'];
 ocen();const hh=['Poz.','','Zmiany','km','l/100','Ocena','Wiatr czołowy m/s','Szybka jazda %'];
-if(t=='Wyniki')h='<p>Ocena 0-100 porównuje zmianę z typową jazdą tego auta (min. 2 poprawne zmiany). Zielony od 85, żółty od 70.</p>'+'<h3>Kierowcy</h3>'+table(hh.map((x,i)=>i==1?'Kierowca':x),stat(D.raportK,(x,n)=>x.k.includes(n)))+'<h3>Samochody</h3>'+table(hh.map((x,i)=>i==1?'Auto':x),stat(D.auta.map(a=>String(a.rejestracja)),(x,n)=>String(x.auto)==n))+'<h3>Zmiany</h3>'+table(['Data','Auto','Załoga','km','Zużycie l','Norma l','Wiatr m/s','Podjazdy m','Szybka %','GPS %','Ocena',''],D.wyniki.slice().reverse().map(w=>[esc(new Date(w.data*1000).toLocaleString('pl')),esc(w.auto),esc(w.para),w.km,w.zuzycie.toFixed(1),w.norma.toFixed(1),f1(w.wiatr),Math.round(w.podjazd),w.v110.toFixed(0),w.pokrycie.toFixed(0)+(w.blad?' błąd':''),kol(w.ocena),`<button class="x" onclick="usunZ('${w.zmiana}')">Usuń</button>`]));
+if(t=='Wyniki')h='<p>Ocena 0-100 porównuje zmianę z typową jazdą tego auta (min. 2 poprawne zmiany). Zielony od 85, żółty od 70.</p>'+'<h3>Kierowcy</h3>'+table(hh.map((x,i)=>i==1?'Kierowca':x),stat(D.raportK,(x,n)=>x.k.includes(n)))+'<h3>Samochody</h3>'+table(hh.map((x,i)=>i==1?'Auto':x),stat(D.auta.map(a=>String(a.rejestracja)),(x,n)=>String(x.auto)==n))+'<h3>Zmiany</h3>'+table(['Data','Auto','Załoga','km','Zużycie l','Norma l','Wiatr czoł. m/s','Temp. °C','Opady %','Ładunek kg','Podjazdy m','Szybka %','GPS %','Ocena',''],D.wyniki.slice().reverse().map(w=>[esc(new Date(w.data*1000).toLocaleString('pl')),esc(w.auto),esc(w.para),w.km,w.zuzycie.toFixed(1),w.norma.toFixed(1),f1(w.wiatr),f1(w.temp),Math.round(w.opad||0),Math.round(w.ladunek||0),Math.round(w.podjazd),w.v110.toFixed(0),w.pokrycie.toFixed(0)+(w.blad?' błąd':''),kol(w.ocena),`<button class="x" onclick="usunZ('${w.zmiana}')">Usuń</button>`]));
 if(0)h='<h3>Kierowcy</h3>'+table(['Kierowca',...nagl],stat(D.raportK,(x,n)=>x.k.includes(n)))+'<h3>Samochody</h3>'+table(['Auto',...nagl],stat(D.auta.map(a=>String(a.rejestracja)),(x,n)=>String(x.auto)==n));
+if(t=='Trasy')h=trasy();
 if(t=='Kierowcy')h=table(['Imię i nazwisko','Kod logowania','',],D.kierowcy.map(wierszK));
 if(t=='Samochody')h=table([...AUTA.map(x=>x[1]),''],D.auta.map(wierszA));
 if(t=='Kierowcy'||t=='Samochody')h=btn('+ Dodaj','dodaj()')+h+btn('Zapisz zmiany','zapisz()');
