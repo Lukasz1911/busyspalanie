@@ -40,7 +40,7 @@ put('shift',shift);home()}
 let D,tab='Wyniki';
 const TABS=['Wyniki','Kierowcy','Samochody','Zmiany','Ustawienia'];
 const AUTA=[['rejestracja','Rejestracja'],['marka','Marka i model'],['zabudowa','Zabudowa'],['bak','Bak l'],['masa','Masa kg'],['ladownosc','Ładowność kg']];
-async function panel(){status('Pobieram…');try{const[d,r]=await Promise.all([api({a:'dane'}),api({a:'raport'})]);D={...r,...d,raportK:r.kierowcy};D.kierowcy.forEach(k=>k.kod||=nowyKod());status();show(tab)}catch(e){status(e.message);$('v').innerHTML=btn('Spróbuj ponownie','panel()')+btn('Wyloguj','wyloguj()')}}
+async function panel(){status('Pobieram…');try{const[d,r]=await Promise.all([api({a:'dane'}),api({a:'raport'})]);D={...r,...d,raportK:r.kierowcy};D.kierowcy.forEach(k=>k.kod||=nowyKod());status(D.wer==8?'':'UWAGA: serwer Google ma starą wersję Code.gs. Wdróż Nową wersję, inaczej usuwanie i poprawianie nie zadziała.');show(tab)}catch(e){status(e.message);$('v').innerHTML=btn('Spróbuj ponownie','panel()')+btn('Wyloguj','wyloguj()')}}
 const nowyKod=()=>String(100000+Math.floor(Math.random()*900000));
 const table=(h,rows)=>'<div class="t"><table><thead><tr>'+h.map((x,i)=>`<th onclick="sortuj(this,${i})">${x}`).join('')+'</thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${c}`).join('')).join('')+'</tbody></table></div>';
 const val=td=>td.querySelector('input')?.value??td.textContent;
